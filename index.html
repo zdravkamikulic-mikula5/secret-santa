@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secret Santa guessing game</title>
+<meta name="description" content="Guess who drew whom in our Secret Santa, then see who guessed the most pairs right.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf7f1,#10231c);--card:light-dark(#fff,#173328);--ink:light-dark(#1d1a17,#f3eee6);--mute:light-dark(#6b625a,#b8c4bc);--red:#b5132b;--pine:light-dark(#0f4a35,#7fd3a8);--gold:#f2b632;--line:light-dark(#e7ded3,#29473a);--warn:light-dark(#b5132b,#ff8a98)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0}h2{font-size:clamp(22px,4vw,28px);font-weight:800}
+.wrap{max-width:1000px;margin:0 auto;padding:0 16px}
+button,select,textarea,input{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--red);color:#fff;font-weight:700;cursor:pointer}
+button.alt{background:transparent;color:var(--ink);border:2px solid var(--line)}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+select,textarea,input{width:100%;min-height:44px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:8px 10px}
+section{padding:28px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+.note{color:var(--mute);font-size:14px}.warn{color:var(--warn);font-size:14px;font-weight:500}
+.grid{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.3fr);gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.row b{font-weight:500}.row i{color:var(--mute);font-style:normal}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--red);color:#fff;background-image:radial-gradient(circle at 12% 30%,#fff3 0 3px,transparent 4px),radial-gradient(circle at 78% 20%,#fff3 0 2px,transparent 3px),radial-gradient(circle at 55% 70%,#fff2 0 3px,transparent 4px),radial-gradient(circle at 90% 80%,#fff3 0 2px,transparent 3px);background-size:180px 140px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center;padding:36px 16px 32px}
+header h1{font-size:clamp(32px,6vw,50px);font-weight:800}
+header p{margin:10px 0 0;max-width:58ch;color:#ffe9ec}
+header ol{margin:14px 0 0;padding-left:20px}
+@media(max-width:560px){.hero svg{display:none}.hero{grid-template-columns:1fr}}
+</style>
+<header>
+  <div class="wrap hero">
+    <div>
+      <h1>Secret Santa guessing game</h1>
+      <p>Who drew whom? Make your guesses before the gift exchange. Afterwards the real pairs are entered and we see who guessed the most.</p>
+      <ol>
+        <li>Choose your name.</li>
+        <li>For everyone else, pick whom you think they drew.</li>
+        <li>Tap <b>Save my guesses</b>. You can change them until the gift exchange starts.</li>
+      </ol>
+    </div>
+    <svg width="130" height="130" viewBox="0 0 130 130" aria-hidden="true">
+      <rect x="18" y="52" width="94" height="68" rx="6" fill="#fff"/>
+      <rect x="12" y="38" width="106" height="22" rx="5" fill="#ffe1e6"/>
+      <rect x="58" y="38" width="14" height="82" fill="#f2b632"/>
+      <path d="M65 38c-10-22-34-20-30-6 3 9 22 7 30 6zM65 38c10-22 34-20 30-6-3 9-22 7-30 6z" fill="#f2b632"/>
+    </svg>
+  </div>
+</header>
+
+<div class="wrap"><p id="msg" class="warn" style="margin:12px 0 0"></p></div>
+
+<style>
+#mine .card{border:3px solid var(--gold);text-align:center}
+#mine .big{font-size:clamp(36px,8vw,60px);font-weight:800;color:var(--red);line-height:1.1;margin:10px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chips span{border:2px solid var(--pine);color:var(--pine);border-radius:99px;padding:4px 12px;font-size:14px;font-weight:500}
+</style>
+<section id="mine" hidden>
+  <div class="wrap">
+    <div class="card">
+      <h2 id="hi"></h2>
+      <p>You are the Secret Santa for…</p>
+      <button id="reveal">Reveal</button>
+      <div id="rcv" class="big" hidden></div>
+      <p class="note">Keep it secret!</p>
+    </div>
+  </div>
+</section>
+
+<section id="guess">
+  <div class="wrap">
+    <h2>Your guesses</h2>
+    <p class="note">You know whom you drew yourself, so your own pair doesn't count. Nobody sees the others' guesses until the results are shown.</p>
+    <div class="card">
+      <label for="who"><b>Who are you?</b></label>
+      <select id="who"></select>
+      <p id="already" class="note"></p>
+      <div id="form" class="grid" style="margin-top:10px"></div>
+      <p id="fwarn" class="warn"></p>
+      <div class="bar"><button id="save" disabled>Save my guesses</button><span id="saveOk" class="note"></span></div>
+    </div>
+    <p id="closedBanner" class="warn" hidden style="font-size:16px;margin:14px 0 0">Guessing is closed. No more changes.</p>
+    <p style="margin:18px 0 0"><b>Guesses saved:</b> <span id="cnt" class="note"></span></p>
+    <div class="chips" id="submitted"></div>
+  </div>
+</section>
+
+<style>
+.lb{display:grid;gap:8px}
+.lb div{display:grid;grid-template-columns:2.2em minmax(0,9em) minmax(0,1fr) auto;gap:12px;align-items:center}
+.lb .rk{font-size:22px;font-weight:800;color:var(--red)}
+.lb .tr{height:22px;background:var(--line);border-radius:6px;overflow:hidden}
+.lb .tr i{display:block;height:100%;background:var(--pine)}
+.lb .first .tr i{background:var(--gold)}
+.lb .sc{font-weight:700;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+td.y{color:var(--pine);font-weight:700}td.n{color:var(--mute)}
+</style>
+<section id="results-sec" style="background:light-dark(#f1ebe2,#0c1c16)">
+  <div class="wrap">
+    <h2>Results</h2>
+    <div id="results" style="margin-top:14px"><p class="note">The results appear here after the gift exchange, once the real pairs are entered.</p></div>
+  </div>
+</section>
+
+<style>
+.chk{display:flex;gap:10px;align-items:center;margin-top:10px}.chk input{width:22px;min-height:22px;height:22px}
+.dl{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+</style>
+<section id="org">
+  <div class="wrap grid" style="gap:18px">
+    <div class="card" id="lockBox">
+      <b>Close guessing</b>
+      <p class="note">Close it before the gift exchange starts, so nobody can change their guesses once the gifts are opened.</p>
+      <p id="lockState" style="margin:6px 0 0;font-weight:700"></p>
+      <div class="bar"><button id="lock">Close guessing</button><button class="alt" id="unlock">Open guessing again</button><span id="lockOk" class="note"></span></div>
+    </div>
+    <details class="card" id="realBox">
+      <summary><b>Enter the real pairs (after Secret Santa)</b></summary>
+      <p class="note">Only one person should do this. Saving shows the results to everyone and locks the guesses.</p>
+      <div class="bar" style="margin-top:6px"><button class="alt" id="fill">Fill in from the draw</button><span id="fillOk" class="note"></span></div>
+      <div id="actual" class="grid" style="margin-top:14px"></div>
+      <p id="awarn" class="warn"></p>
+      <div class="bar"><button id="publish">Save and show results</button><button class="alt" id="hide">Hide results again</button><span id="pubOk" class="note"></span></div>
+    </details>
+    <details class="card">
+      <summary><b>Optional: draw names here</b></summary>
+      <p class="note">Only if you haven't drawn names yet. Each person gets a private link that shows only whom they drew. Send each link to that person privately, not to the group, and don't open the others' links yourself. The draw is kept only in this browser.</p>
+      <label class="chk"><input type="checkbox" id="noMutual" checked> No mutual pairs (A gives to B and B gives to A)</label>
+      <div class="bar"><button id="draw">Draw names</button><span id="drawOk" class="note"></span></div>
+      <div id="drawList"></div>
+    </details>
+  </div>
+</section>
+
+<script>
+{
+// ▼▼▼ Paste your Firebase Realtime Database URL here (ends with .firebasedatabase.app or .firebaseio.com)
+const DB_URL='https://secret-santa-5c472-default-rtdb.europe-west1.firebasedatabase.app';
+// ▼▼▼ Players
+const PLAYERS=['Zdravka','Paul','Angeliki','Makrini','Gulia','Thomas','Alexandros','Luka','Damjan','Matthias','Benjamin','Marco','Johannes'];
+const GAME='secret-santa-2026';
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const key=n=>n.toLowerCase().replace(/đ/g,'d').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'x';
+const store={get(k){try{return localStorage.getItem('ssg_'+k)}catch(e){return null}},set(k,v){try{localStorage.setItem('ssg_'+k,v)}catch(e){}}};
+const flash=(id,t)=>{$(id).textContent=t;clearTimeout(flash[id]);flash[id]=setTimeout(()=>{$(id).textContent=''},5000)};
+const opts=(list,sel)=>'<option value="">—</option>'+list.map(n=>`<option${n===sel?' selected':''}>${esc(n)}</option>`).join('');
+const P=PLAYERS;
+const base=DB_URL.replace(/\/+$/,'')+'/'+GAME;
+const online=/^https:\/\//.test(DB_URL);
+let data={guesses:{},actual:{},revealed:false,locked:false},loaded=false,dirty=false;
+
+async function api(path,method,body){
+  const r=await fetch(base+path+'.json',{method:method||'GET',headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
+  if(!r.ok)throw new Error('server said '+r.status);return r.json()}
+
+async function load(){if(!online)return;
+  try{const d=await api('')||{};data={guesses:d.guesses||{},actual:d.actual||{},revealed:!!d.revealed,locked:!!d.locked};loaded=true;$('#msg').textContent='';render()}
+  catch(e){$('#msg').textContent='Could not load the saved guesses ('+e.message+'). Check the connection and reload.'}}
+
+function dupCheck(box,w){const v=[...document.querySelectorAll(box+' select')].map(s=>s.value).filter(Boolean);
+  const d=[...new Set(v.filter((x,i)=>v.indexOf(x)!==i))];$(w).textContent=d.length?'Same name chosen more than once: '+d.join(', '):'';return d.length}
+
+function renderForm(){const who=$('#who').value,lock=data.revealed||data.locked;
+  $('#save').disabled=!who||lock||!loaded;
+  const mine=data.guesses[key(who)];
+  $('#already').textContent=who&&mine?`Guesses for ${who} were saved before. Saving again replaces them.`:'';
+  const prev=(mine&&mine.guesses)||{};
+  $('#form').innerHTML=!who?'':(lock?`<p class="warn">${data.revealed?'The results are out, guesses are locked.':'Guessing is closed.'}</p>`:'')+P.map((g,i)=>g===who
+    ?`<div class="row"><b>${esc(g)}</b><span>→</span><i>your own pair</i></div>`
+    :`<div class="row"><b>${esc(g)}</b><span>→</span><select data-g="${i}" ${lock?'disabled':''} aria-label="Whom did ${esc(g)} draw">${opts(P.filter(n=>n!==g),prev[g])}</select></div>`).join('');
+  dupCheck('#form','#fwarn');dirty=false}
+
+function renderSubmitted(){const names=P.filter(n=>data.guesses[key(n)]);
+  $('#cnt').textContent=`${names.length} of ${P.length}`;$('#submitted').innerHTML=names.map(n=>`<span>${esc(n)}</span>`).join('')}
+
+function renderActual(){if($('#actual').contains(document.activeElement))return;
+  $('#actual').innerHTML=P.map((g,i)=>`<div class="row"><b>${esc(g)}</b><span>→</span><select data-g="${i}" aria-label="Whom ${esc(g)} really drew">${opts(P.filter(n=>n!==g),data.actual[g])}</select></div>`).join('');
+  dupCheck('#actual','#awarn')}
+
+function renderResults(){const box=$('#results'),a=data.actual;
+  if(!data.revealed||P.some(g=>!a[g])){box.innerHTML='<p class="note">The results appear here after the gift exchange, once the real pairs are entered.</p>';return}
+  const max=P.length-1;
+  const rows=P.filter(n=>data.guesses[key(n)]).map(n=>{const g=data.guesses[key(n)].guesses||{};return{name:n,g,score:P.filter(x=>x!==n&&g[x]===a[x]).length}})
+    .sort((x,y)=>y.score-x.score||x.name.localeCompare(y.name));
+  if(!rows.length){box.innerHTML='<p class="note">Nobody saved any guesses.</p>';return}
+  let rank=0,last=-1;
+  const lb=rows.map((r,i)=>{if(r.score!==last){rank=i+1;last=r.score}
+    return`<div class="${rank===1?'first':''}"><span class="rk">${rank}.</span><b>${esc(r.name)}</b><span class="tr"><i style="width:${r.score/max*100}%"></i></span><span class="sc">${r.score} / ${max}</span></div>`}).join('');
+  const pairs=P.map(g=>{const pool=rows.filter(x=>x.name!==g);return{g,r:a[g],n:pool.filter(x=>x.g[g]===a[g]).length,of:pool.length}}).sort((x,y)=>x.n-y.n);
+  const head='<tr><th>Guesser</th>'+P.map(g=>`<th>${esc(g)} →</th>`).join('')+'<th>Score</th></tr>';
+  const truth='<tr><td><b>Real</b></td>'+P.map(g=>`<td><b>${esc(a[g])}</b></td>`).join('')+'<td></td></tr>';
+  const body=rows.map(r=>'<tr><td><b>'+esc(r.name)+'</b></td>'+P.map(g=>g===r.name?'<td class="n">—</td>':`<td class="${r.g[g]===a[g]?'y':'n'}">${r.g[g]===a[g]?'✓ ':'✗ '}${esc(r.g[g]||'')}</td>`).join('')+`<td><b>${r.score}</b></td></tr>`).join('');
+  const win=rows.filter(r=>r.score===rows[0].score).map(r=>r.name);
+  box.innerHTML=`<p style="margin:0 0 14px;font-size:20px"><b>${win.length>1?'Winners':'Winner'}: ${esc(win.join(', '))}</b> — ${rows[0].score} of ${max} pairs guessed right.</p>
+  <div class="card lb">${lb}</div>
+  <h3 style="margin:24px 0 8px">How many guessed each pair</h3>
+  <div class="card lb">${pairs.map(h=>`<div><span></span><b>${esc(h.g)} → ${esc(h.r)}</b><span class="tr"><i style="width:${h.of?h.n/h.of*100:0}%"></i></span><span class="sc">${h.n} / ${h.of}</span></div>`).join('')}</div>
+  <h3 style="margin:24px 0 8px">All guesses</h3>
+  <div class="card scroll"><table><thead>${head}</thead><tbody>${truth}${body}</tbody></table></div>`}
+
+function render(){if(!dirty||data.locked||data.revealed)renderForm();else $('#save').disabled=!$('#who').value||!loaded;
+  renderLock();
+  renderSubmitted();renderActual();renderResults()}
+
+$('#who').innerHTML='<option value="">Choose your name…</option>'+P.map(n=>`<option>${esc(n)}</option>`).join('');
+$('#who').addEventListener('change',()=>{store.set('me',$('#who').value);renderForm()});
+$('#form').addEventListener('change',()=>{dirty=true;dupCheck('#form','#fwarn')});
+$('#actual').addEventListener('change',()=>dupCheck('#actual','#awarn'));
+
+$('#save').addEventListener('click',async()=>{const who=$('#who').value;if(!who||data.revealed||data.locked){flash('#saveOk','Guessing is closed.');return}
+  const g={};document.querySelectorAll('#form select').forEach(s=>{if(s.value)g[P[+s.dataset.g]]=s.value});
+  const n=Object.keys(g).length;$('#save').disabled=true;
+  try{const rec={name:who,guesses:g,at:Date.now()};await api('/guesses/'+key(who),'PUT',rec);data.guesses[key(who)]=rec;dirty=false;
+    flash('#saveOk',`Saved! ${n} of ${P.length-1} pairs.`+(dupCheck('#form','#fwarn')?' (Some names are used twice, which is fine if you mean it.)':''));renderSubmitted();renderForm()}
+  catch(e){flash('#saveOk','Not saved ('+e.message+'). Try again.')}
+  $('#save').disabled=false});
+
+$('#publish').addEventListener('click',async()=>{const a={};document.querySelectorAll('#actual select').forEach(s=>{if(s.value)a[P[+s.dataset.g]]=s.value});
+  if(P.some(g=>!a[g])){flash('#pubOk','Fill in all '+P.length+' pairs first.');return}
+  if(dupCheck('#actual','#awarn')){flash('#pubOk','Each person can be drawn only once.');return}
+  try{await api('','PATCH',{actual:a,revealed:true});data.actual=a;data.revealed=true;render();flash('#pubOk','Results are out!');$('#results-sec').scrollIntoView({behavior:'smooth'})}
+  catch(e){flash('#pubOk','Not saved ('+e.message+').')}});
+$('#hide').addEventListener('click',async()=>{try{await api('','PATCH',{revealed:false});data.revealed=false;render();flash('#pubOk','Results hidden, guesses open again.')}catch(e){flash('#pubOk','Not saved ('+e.message+').')}});
+
+function renderLock(){const c=data.locked||data.revealed;
+  $('#lockState').textContent=data.locked?'Guessing is closed.':'Guessing is open.';
+  $('#lock').disabled=data.locked||!loaded;$('#unlock').disabled=!data.locked||!loaded;$('#closedBanner').hidden=!c}
+let lockArmed=false;
+$('#lock').addEventListener('click',async()=>{
+  if(!lockArmed){lockArmed=true;flash('#lockOk','Click again to confirm. After this nobody can save guesses.');setTimeout(()=>{lockArmed=false},5000);return}
+  lockArmed=false;
+  try{await api('','PATCH',{locked:true});data.locked=true;dirty=false;render();flash('#lockOk','Guessing is closed.')}catch(e){flash('#lockOk','Not saved ('+e.message+').')}});
+$('#unlock').addEventListener('click',async()=>{try{await api('','PATCH',{locked:false});data.locked=false;dirty=false;render();flash('#lockOk','Guessing is open again.')}catch(e){flash('#lockOk','Not saved ('+e.message+').')}});
+
+// ---- optional draw (kept only in this browser) ----
+const KEY='xmas-santa-2026';
+const xor=s=>{let x='';for(let i=0;i<s.length;i++)x+=String.fromCharCode(s.charCodeAt(i)^KEY.charCodeAt(i%KEY.length));return x};
+const enc=o=>btoa(xor(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const dec=t=>{try{let b=String(t).trim().replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';return JSON.parse(decodeURIComponent(xor(atob(b))))}catch(e){return null}};
+const rnd=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
+function derange(list,noMutual){for(let t=0;t<20000;t++){const r=[...list];for(let i=r.length-1;i>0;i--){const j=rnd(i+1);[r[i],r[j]]=[r[j],r[i]]}
+  if(list.some((g,i)=>r[i]===g))continue;if(noMutual&&list.some((g,i)=>r[list.indexOf(r[i])]===g))continue;return Object.fromEntries(list.map((g,i)=>[g,r[i]]))}return null}
+let draw=dec(store.get('draw')||''),armed=false;
+const getSent=()=>{try{return JSON.parse(store.get('sent_'+(draw?draw.id:''))||'[]')}catch(e){return[]}};
+const linkFor=g=>location.origin+location.pathname+'?s='+enc({id:draw.id,g,r:draw.pairs[g]});
+function renderDrawList(){const box=$('#drawList');if(!draw||!P.every(g=>draw.pairs[g])){box.innerHTML='';return}
+  const sent=getSent();
+  box.innerHTML=`<p class="note" style="margin:14px 0 6px">Draw done. Copied ${sent.length} of ${P.length} links.</p>`+
+    P.map((g,i)=>`<div class="dl"><b>${esc(g)}</b><span class="note">${sent.includes(g)?'copied ✓':''}</span><button class="alt" data-i="${i}">Copy link</button></div>`).join('')+
+    '<input id="dlink" readonly hidden style="margin-top:10px">'}
+$('#draw').addEventListener('click',()=>{
+  if(draw&&!armed){armed=true;flash('#drawOk','A draw already exists. Click again to redraw. Links already sent will still show the old draw.');setTimeout(()=>{armed=false},5000);return}
+  armed=false;const pairs=derange(P,$('#noMutual').checked);
+  if(!pairs){flash('#drawOk','No valid draw found. Untick "No mutual pairs" and try again.');return}
+  draw={id:Date.now().toString(36),pairs};store.set('draw',enc(draw));flash('#drawOk','Names drawn! Copy each link and send it privately.');renderDrawList()});
+$('#drawList').addEventListener('click',async e=>{const b=e.target.closest('button[data-i]');if(!b)return;const g=P[+b.dataset.i],url=linkFor(g);
+  let ok=true;try{await navigator.clipboard.writeText(url)}catch(err){ok=false}
+  const s=getSent();if(!s.includes(g)){s.push(g);store.set('sent_'+draw.id,JSON.stringify(s))}renderDrawList();
+  if(!ok){$('#dlink').value=url;$('#dlink').hidden=false;$('#dlink').select()}
+  flash('#drawOk',ok?`${g}'s link copied. Send it only to ${g}.`:`Copy ${g}'s link from the box below.`)});
+$('#fill').addEventListener('click',()=>{if(!draw){flash('#fillOk','No draw was made in this browser. Enter the pairs by hand.');return}
+  document.querySelectorAll('#actual select').forEach(s=>{s.value=draw.pairs[P[+s.dataset.g]]||''});dupCheck('#actual','#awarn');flash('#fillOk','Filled in from the draw. Check and save.')});
+renderDrawList();
+
+const mine=new URLSearchParams(location.search).get('s');
+if(mine){const d=dec(mine);$('#mine').hidden=false;
+  if(d&&d.g&&d.r){$('#hi').textContent=`Hi ${d.g}!`;$('#rcv').textContent=d.r;store.set('me',d.g);
+    $('#reveal').addEventListener('click',()=>{$('#rcv').hidden=false;$('#reveal').hidden=true})}
+  else{$('#hi').textContent='This link looks broken.';$('#reveal').hidden=true}}
+
+const me=store.get('me');if(me&&P.includes(me))$('#who').value=me;
+if(!online)$('#msg').textContent='Not connected yet: the Firebase database address is missing in the file, so nothing can be saved.';
+render();load();setInterval(()=>{if(!document.hidden)load()},15000);
+}
+</script>
+</body>
+</html>
