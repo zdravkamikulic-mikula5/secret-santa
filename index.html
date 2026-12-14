@@ -161,8 +161,8 @@ function dupCheck(box,w){const v=[...document.querySelectorAll(box+' select')].m
 function renderForm(){const who=$('#who').value,lock=data.revealed||data.locked;
   $('#save').disabled=!who||lock||!loaded;
   const mine=data.guesses[key(who)];
-  $('#already').textContent=who&&mine?`Guesses for ${who} were saved before. Saving again replaces them.`:'';
-  const prev=(mine&&mine.guesses)||{};
+  $('#already').textContent=who&&mine?`Guesses for ${who} are already saved. Saving again replaces them.`:'';
+  let prev={};try{prev=JSON.parse(store.get('g_'+key(who))||'{}')}catch(e){}
   $('#form').innerHTML=!who?'':(lock?`<p class="warn">${data.revealed?'The results are out, guesses are locked.':'Guessing is closed.'}</p>`:'')+P.map((g,i)=>g===who
     ?`<div class="row"><b>${esc(g)}</b><span>→</span><i>your own pair</i></div>`
     :`<div class="row"><b>${esc(g)}</b><span>→</span><select data-g="${i}" ${lock?'disabled':''} aria-label="Whom did ${esc(g)} draw">${opts(P.filter(n=>n!==g),prev[g])}</select></div>`).join('');
@@ -208,7 +208,7 @@ $('#actual').addEventListener('change',()=>dupCheck('#actual','#awarn'));
 $('#save').addEventListener('click',async()=>{const who=$('#who').value;if(!who||data.revealed||data.locked){flash('#saveOk','Guessing is closed.');return}
   const g={};document.querySelectorAll('#form select').forEach(s=>{if(s.value)g[P[+s.dataset.g]]=s.value});
   const n=Object.keys(g).length;$('#save').disabled=true;
-  try{const rec={name:who,guesses:g,at:Date.now()};await api('/guesses/'+key(who),'PUT',rec);data.guesses[key(who)]=rec;dirty=false;
+  try{const rec={name:who,guesses:g,at:Date.now()};await api('/guesses/'+key(who),'PUT',rec);store.set('g_'+key(who),JSON.stringify(g));data.guesses[key(who)]=rec;dirty=false;
     flash('#saveOk',`Saved! ${n} of ${P.length-1} pairs.`+(dupCheck('#form','#fwarn')?' (Some names are used twice, which is fine if you mean it.)':''));renderSubmitted();renderForm()}
   catch(e){flash('#saveOk','Not saved ('+e.message+'). Try again.')}
   $('#save').disabled=false});
